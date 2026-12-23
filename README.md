@@ -9,28 +9,39 @@
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" />
 </p>
 
-**A ready-to-run monitoring stack (Zabbix 7.0 + Grafana + PostgreSQL) with Telegram alerts, an interactive setup wizard and a built-in load simulator. One command takes you from an empty machine to a working NOC-style dashboard.**
+Zabbix 7.0, Grafana and PostgreSQL with Telegram alerts, brought up by one command. It ships with a setup wizard and a load simulator, so you go from an empty machine to a NOC-style dashboard and can watch it react.
 
 ---
 
-## The problem it solves
+## Why I built it
 
-Standing up Zabbix and Grafana by hand means wiring a database, the server, the web frontend, an agent, the Grafana plugin, a datasource, dashboards and an alert channel, usually across several tutorials. Auto-Stack Monitor packages all of that as code:
+Setting up Zabbix and Grafana by hand means wiring a database, the server, the web frontend, an agent, the Grafana plugin, a datasource, dashboards and an alert channel. Usually that takes several tutorials. So I put all of it in code.
 
-- **Infrastructure as code:** every service, network, volume and health check lives in `docker-compose.yml`.
-- **Configuration by wizard, not by editing files:** `onboarding.py` asks for the Telegram bot, the deployment profile and the passwords, and writes them to `.env`.
-- **API-driven setup:** `setup.sh` talks to the Zabbix JSON-RPC API to log in, create the Telegram media type and register your first host with the *Linux by Zabbix agent* template.
-- **A way to prove it works:** a simulated host generates CPU, disk I/O, memory and network load so you can watch the dashboard and alerts react.
+Every service, network, volume and health check lives in `docker-compose.yml`. You don't edit config files: `onboarding.py` asks for the Telegram bot, the deployment profile and the passwords, then writes them to `.env`. `setup.sh` handles the Zabbix side through its JSON-RPC API. It logs in, creates the Telegram media type and registers your first host with the *Linux by Zabbix agent* template.
 
-## Highlights
+To check that it works, a simulated host generates CPU, disk I/O, memory and network load while you watch the dashboard and the alerts.
 
-- **Five services, one network:** PostgreSQL 15, Zabbix Server, Zabbix Web (Nginx), Zabbix Agent 2 (monitors the Docker host) and Grafana, on a dedicated bridge network with fixed IPs and health checks.
-- **Grafana provisioned on first boot:** the Zabbix datasource and the *Cluster Overview & Network* dashboard load automatically. The dashboard has four sections: at a glance (hosts online/with problems, CPU, memory), deep performance (load 1/5/15 min, paging), storage I/O (disk latency and rate, volume usage) and network (RX/TX throughput, interface errors and drops).
-- **Telegram alerts in HTML:** `zabbix/alertscripts/telegram_alert.py` formats Zabbix events (problem or recovery) with emojis and HTML, and retries the Telegram API up to 3 times.
-- **Interactive TUI:** the onboarding wizard (built with `rich`) offers four profiles: ISP, Enterprise, Home Lab and Custom.
-- **Strong passwords by default:** `setup.sh` replaces default database and Grafana passwords with generated ones.
-- **Cross-platform entry points:** `make` targets on Linux/macOS, `start.bat` on Windows.
-- **Chaos testing:** `make simulate` starts `simulated_host_01` and runs `simulate_noc.sh` inside it; `make simulate-stop` tears it down.
+## What's inside
+
+Five services share a dedicated bridge network with fixed IPs and health checks: PostgreSQL 15, Zabbix Server, Zabbix Web (Nginx), Zabbix Agent 2 (it monitors the Docker host) and Grafana.
+
+Grafana is provisioned on first boot, so the Zabbix datasource and the *Cluster Overview & Network* dashboard are already there when you log in. The dashboard has four sections:
+
+| Section | What it shows |
+|---|---|
+| At a glance | hosts online and hosts with problems, CPU, memory |
+| Deep performance | load 1/5/15 min, paging |
+| Storage I/O | disk latency and rate, volume usage |
+| Network | RX/TX throughput, interface errors and drops |
+
+Alerts go to Telegram in HTML. `zabbix/alertscripts/telegram_alert.py` formats each Zabbix event (problem or recovery) with emojis and HTML, and retries the Telegram API up to 3 times if a call fails.
+
+A few more details:
+
+- The wizard is a TUI built with `rich`. It offers four profiles: ISP, Enterprise, Home Lab and Custom.
+- `setup.sh` replaces the default database and Grafana passwords with generated ones.
+- Linux and macOS use the `make` targets. Windows uses `start.bat`.
+- `make simulate` starts `simulated_host_01` and runs `simulate_noc.sh` inside it, and `make simulate-stop` tears it down.
 
 ## Architecture
 
@@ -109,7 +120,7 @@ make hard-reset    # remove everything, volumes included (asks first)
 ### Ready to run
 ![Ready to run](https://github.com/user-attachments/assets/7f006dd3-a055-456b-aa7b-168d05743799)
 
-> 📌 **GIF placeholder:** a short recording of `make simulate` with the Grafana panels reacting goes here.
+> Still to add: a short recording of `make simulate` with the Grafana panels reacting.
 
 ## Project structure
 
@@ -141,6 +152,6 @@ Zabbix 7.0 (server, web, agent 2) · PostgreSQL 15 · Grafana with the `alexande
 
 ---
 
-## 🇧🇷 Resumo em português
+## Resumo em português
 
-**Auto-Stack Monitor** sobe, com um comando (`make up` ou `start.bat`), um stack de monitoramento completo: Zabbix 7.0, PostgreSQL e Grafana já configurado com dashboard, mais alertas no Telegram. Um assistente interativo pede o bot do Telegram e o perfil (ISP, Empresa, Home Lab ou Personalizado), o `setup.sh` configura o Zabbix pela API e um host simulado gera carga para testar painéis e alertas. Licença MIT.
+Com um comando (`make up` ou `start.bat`), o Auto-Stack Monitor sobe Zabbix 7.0, PostgreSQL e um Grafana já configurado com dashboard, e manda os alertas para o Telegram. Um assistente interativo pergunta o bot do Telegram e o perfil (ISP, Empresa, Home Lab ou Personalizado). Depois, o `setup.sh` configura o Zabbix pela API, e um host simulado gera carga para você testar os painéis e os alertas. Licença MIT.
