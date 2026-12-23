@@ -100,14 +100,14 @@ test-tg:
 # ── Simulação NOC (Teste em Alta Escala) ──────────────────────────────────
 simulate:
 	@echo "🧪 Subindo host simulado (simulated-host-01) injetando carga..."
-	$(COMPOSE) -f docker-compose-simulator.yml up -d
+	$(COMPOSE) -f simulator/docker-compose-simulator.yml up -d
 	@echo "⏳ Espalhando telemetria..."
 	@sleep 5
-	@docker cp simulate_noc.sh simulated_host_01:/tmp/simulate_noc.sh
+	@docker cp simulator/simulate_noc.sh simulated_host_01:/tmp/simulate_noc.sh
 	@docker exec -d simulated_host_01 bash /tmp/simulate_noc.sh
 	@echo "✔ Chaos Engineering iniciado! Acesse o Novo Grafana (Linux Overview / Network) para verificar a plotagem sistêmica de CPU, RAM, IOPS e Rede."
 
 simulate-stop:
 	@echo "🛑 Encerrando tráfego de teste..."
-	$(COMPOSE) -f docker-compose-simulator.yml down
+	$(COMPOSE) -f simulator/docker-compose-simulator.yml down
 	@echo "✔ Testes desligados com sucesso."

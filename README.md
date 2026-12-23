@@ -1,124 +1,146 @@
-# 🖥️ Auto-Stack Monitor (NOC Premium Edition)
+# Auto-Stack Monitor
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Zabbix-7.0_LTS-red?style=for-the-badge&logo=zabbix&logoColor=white" />
-  <img src="https://img.shields.io/badge/Grafana-10.x-orange?style=for-the-badge&logo=grafana&logoColor=white" />
+  <img src="https://img.shields.io/badge/Zabbix-7.0_LTS-CC0000?style=for-the-badge&logo=zabbix&logoColor=white" />
+  <img src="https://img.shields.io/badge/Grafana-Provisioned-F46800?style=for-the-badge&logo=grafana&logoColor=white" />
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white" />
-  <img src="https://img.shields.io/badge/Python-3.x-3776AB?style=for-the-badge&logo=python&logoColor=white" />
+  <img src="https://img.shields.io/badge/Python-3.8+-3776AB?style=for-the-badge&logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/Telegram-Alerts-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" />
-  <img src="https://img.shields.io/badge/OS-Windows_|_Linux-green?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" />
 </p>
 
-<p align="center">
-  <strong>Stack robusta de Observabilidade padrão NOC (Network Operations Center) — Pronta para deploy em 1 clique.</strong><br>
-  Uma infraestrutura imutável baseada em Docker Compose, unindo a resiliência do Zabbix, os dashboards dinâmicos do Grafana e integração de alertas instantâneos via Telegram.
-</p>
+**A ready-to-run monitoring stack (Zabbix 7.0 + Grafana + PostgreSQL) with Telegram alerts, an interactive setup wizard and a built-in load simulator. One command takes you from an empty machine to a working NOC-style dashboard.**
 
 ---
 
-## 🚀 Visão Geral
+## The problem it solves
 
-O **Auto-Stack Monitor** é uma solução de infraestrutura como código (IaC) focada em administradores de rede, Engenheiros de Confiabilidade (SRE) e Provedores de Serviço (ISP). O objetivo do projeto é transformar um ambiente vazio em uma **Central Operacional (NOC) ativa** em poucos minutos, oferecendo dashboards pré-configurados de IOPS de disco, topologia de rede e consumo computacional em tempo real, integrados diretamente ao seu smartphone.
+Standing up Zabbix and Grafana by hand means wiring a database, the server, the web frontend, an agent, the Grafana plugin, a datasource, dashboards and an alert channel, usually across several tutorials. Auto-Stack Monitor packages all of that as code:
 
-### 🔥 Novidades desta Versão
-- 📊 **Dashboards Premium Pré-Configurados**: Dispensa a importação manual de arquivos JSON. O Grafana é provisionado nativamente com 3 visões cirúrgicas: Visão Executiva NOC, Paging/Storage de Servidores Linux e Topologia de Rede Agregada.
-- 📲 **Push Dinâmico para Telegram**: Script interno de automação (`telegram_alert.py`) que processa e despacha mensagens formatadas em HTML assim que um gatilho de alerta é ativado, garantindo notificações em tempo real.
-- 🤖 **Assistente CLI Interativo**: Um utilitário de terminal (`onboarding.py`) que guia a configuração inicial do ambiente, ajustando variáveis de ambiente (`.env`), parâmetros do PostgreSQL e o perfil de implantação da infraestrutura humana.
-- 🪟 **Suporte Multiplataforma**: Execução transparente em ambientes Unix (através de `setup.sh` e `Makefile`) e no Windows (via `start.bat`), automatizando rotinas complexas de PowerShell e Docker de forma agnóstica ao sistema operacional.
-- 💣 **Simulador de Alta Carga (Caos)**: Inclui um contêiner dedicado (`simulated_host_01`) para a realização de testes de estresse. Valide suas políticas de alerta, SLAs e disparos de trigger submetendo o ambiente a cargas artificiais controladas.
+- **Infrastructure as code:** every service, network, volume and health check lives in `docker-compose.yml`.
+- **Configuration by wizard, not by editing files:** `onboarding.py` asks for the Telegram bot, the deployment profile and the passwords, and writes them to `.env`.
+- **API-driven setup:** `setup.sh` talks to the Zabbix JSON-RPC API to log in, create the Telegram media type and register your first host with the *Linux by Zabbix agent* template.
+- **A way to prove it works:** a simulated host generates CPU, disk I/O, memory and network load so you can watch the dashboard and alerts react.
 
----
+## Highlights
 
-## 📸 Screenshots
+- **Five services, one network:** PostgreSQL 15, Zabbix Server, Zabbix Web (Nginx), Zabbix Agent 2 (monitors the Docker host) and Grafana, on a dedicated bridge network with fixed IPs and health checks.
+- **Grafana provisioned on first boot:** the Zabbix datasource and the *Cluster Overview & Network* dashboard load automatically. The dashboard has four sections: at a glance (hosts online/with problems, CPU, memory), deep performance (load 1/5/15 min, paging), storage I/O (disk latency and rate, volume usage) and network (RX/TX throughput, interface errors and drops).
+- **Telegram alerts in HTML:** `zabbix/alertscripts/telegram_alert.py` formats Zabbix events (problem or recovery) with emojis and HTML, and retries the Telegram API up to 3 times.
+- **Interactive TUI:** the onboarding wizard (built with `rich`) offers four profiles: ISP, Enterprise, Home Lab and Custom.
+- **Strong passwords by default:** `setup.sh` replaces default database and Grafana passwords with generated ones.
+- **Cross-platform entry points:** `make` targets on Linux/macOS, `start.bat` on Windows.
+- **Chaos testing:** `make simulate` starts `simulated_host_01` and runs `simulate_noc.sh` inside it; `make simulate-stop` tears it down.
 
-### 🖥️ Cluster Overview & Network
-![Cluster Overview](https://github.com/user-attachments/assets/bfcc4cce-0435-4638-b976-b22ba243f5c1)
+## Architecture
 
-### 📲 Alertas Telegram em Tempo Real
-![Telegram Alerts](https://github.com/user-attachments/assets/010d1c96-a70a-456a-918d-22073f2767ff)
+```mermaid
+flowchart LR
+    subgraph net["Docker network zbx_net (172.20.0.0/24)"]
+        PG[(PostgreSQL 15)]
+        ZS[Zabbix Server 7.0]
+        ZW[Zabbix Web / Nginx :8080]
+        ZA[Zabbix Agent 2]
+        GF[Grafana :3000]
+        SIM[simulated_host_01 - optional]
+    end
+    ZS --> PG
+    ZW --> PG
+    ZW --> ZS
+    ZA -->|metrics| ZS
+    SIM -->|metrics| ZS
+    GF -->|Zabbix JSON-RPC API| ZW
+    ZS -->|telegram_alert.py| TG[[Telegram Bot API]]
+    TG --> CHAT((Team chat))
+    WIZ[onboarding.py / setup.sh] -->|.env + JSON-RPC| ZW
+```
 
-### Onboarding Interativo
-![Onboarding Interativo](https://github.com/user-attachments/assets/101bc804-3252-43c9-90f3-7d3a74e083a4)
+## Run it in one command
 
-### ✅ Projeto Pronto para Rodar
-![Ready to Run](https://github.com/user-attachments/assets/7f006dd3-a055-456b-aa7b-168d05743799)
+Requirements: Docker with Docker Compose v2, Python 3.8+ and (for alerts) a Telegram bot token and chat ID.
 
----
-
-## ⚡ Instalação em 2 Passos
-
-### 1. Inicie o Processo de Onboarding
-
-O projeto traz um assistente de configuração automatizado e interativo.
-
-**Para usuários Windows:**
-Execute o arquivo `start.bat` na raiz do repositório. O assistente fará o download das bibliotecas Python necessárias, irá configurar as redes do Docker e realizará o deploy dos contêineres automaticamente.
-
-**Para usuários Linux / macOS:**
-Utilize o utilitário Make:
 ```bash
+# Linux / macOS
 make up
 ```
 
-*(O assistente de configuração solicitará a definição do seu perfil de uso - Homelab, ISP ou Enterprise. As suas credenciais e tokens de API serão armazenados de forma segura e exclusiva no seu arquivo `.env` local, não sendo rastreados pelo Git).*
+```bat
+:: Windows (Docker Desktop running)
+start.bat
+```
 
-### 2. Acesso aos Painéis e Credenciais
+Both run the onboarding wizard and then `docker compose up -d`. For the fully automated path on Linux (generated passwords, Zabbix API configuration, Telegram test message), run `./setup.sh` instead.
 
-Após o término do deploy, os serviços estarão disponíveis nos seguintes endereços:
+| Service | URL | User | Password |
+|---|---|---|---|
+| Zabbix UI | http://localhost:8080 | `Admin` | `zabbix` (change it after the first login) |
+| Grafana | http://localhost:3000 | `admin` | value of `GF_ADMIN_PASSWORD` in `.env` |
 
-| Serviço          | Endereço                   | Usuário | Senha Padrão                     |
-|------------------|----------------------------|---------|----------------------------------|
-| **Zabbix UI**    | `http://localhost:8080`    | Admin   | zabbix *(Recomendamos alterar)*|
-| **Grafana UI**   | `http://localhost:3000`    | admin   | Dinâmica (armazenada no `.env`)|
+### Useful commands
 
----
+```bash
+make start         # start without the wizard
+make status        # container status
+make logs-zbx      # Zabbix server logs
+make test-tg       # send a test message to Telegram
+make simulate      # start the load simulator
+make simulate-stop
+make clean         # remove containers and images, keep volumes
+make hard-reset    # remove everything, volumes included (asks first)
+```
 
-## 📲 Integração do Webhook do Telegram
+### Telegram setup
 
-A arquitetura de alertas está baseada na pasta `zabbix/alertscripts/telegram_alert.py`. Ela utiliza as regras de automação (Action) e auto-descoberta do Zabbix 7 para capturar eventos de mudança de estado (ex: `PROBLEM: CPU Overload` ou `RESOLVED: Ping Recovery`) e encaminhá-los para o chat da sua equipe ou dispositivo móvel.
+1. Talk to `@BotFather`, run `/newbot` and keep the token.
+2. Add the bot to your team group (or a private chat), send a message and get the `chat_id`.
+3. Enter both values when the wizard asks, or set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env`.
 
-### Como Configurar o Bot
-1. Inicie uma conversa com o `@BotFather` no Telegram, envie o comando `/newbot` e guarde o seu **Token da API**.
-2. Adicione o bot recém-criado em um grupo da sua equipe (ou em uma conversa particular), envie uma mensagem de teste e obtenha o `chat_id`.
-3. Insira essas chaves quando o assistente `start.bat` ou `make up` solicitar. Caso prefira realizar a configuração manualmente, declare as variáveis equivalentes no seu arquivo `.env` na raiz do projeto. O container mapeará o webhook de forma transparente.
+## Screenshots
 
----
+### Cluster Overview & Network
+![Cluster Overview](https://github.com/user-attachments/assets/bfcc4cce-0435-4638-b976-b22ba243f5c1)
 
-## 🗂 Estrutura Técnica de Diretórios
+### Real-time Telegram alerts
+![Telegram Alerts](https://github.com/user-attachments/assets/010d1c96-a70a-456a-918d-22073f2767ff)
 
-Organização do repositório:
+### Interactive onboarding
+![Interactive onboarding](https://github.com/user-attachments/assets/101bc804-3252-43c9-90f3-7d3a74e083a4)
+
+### Ready to run
+![Ready to run](https://github.com/user-attachments/assets/7f006dd3-a055-456b-aa7b-168d05743799)
+
+> 📌 **GIF placeholder:** a short recording of `make simulate` with the Grafana panels reacting goes here.
+
+## Project structure
 
 ```text
 auto-stack-monitor/
-├── docker-compose.yml           # Arquitetura Core (Zabbix Server, Grafana, PostgreSQL, NGINX)
-├── start.bat                    # Entrypoint para plataforma Windows (PowerShell)
-├── setup.sh                     # Entrypoint para ambientes Linux / macOS (POSIX)
-├── Makefile                     # Atalhos de orquestração (make logs, make clean)
-├── onboarding.py                # Utilitário CLI interativo para setup inicial
-├── .env.example                 # Template de variáveis de ambiente
-├── zabbix/
-│   ├── alertscripts/            # Scripts Python de integração via Webhook
-│   └── templates/               # Templates XML (Importação manual via Zabbix Frontend)
-├── grafana/
-│   └── provisioning/
-│       ├── datasources/         # Conexão automática via Zabbix API (JSON-RPC)
-│       └── dashboards/          # Arquivos JSON das visões NOC Premium
-└── README.md
+├── docker-compose.yml          # PostgreSQL, Zabbix server/web/agent, Grafana
+├── onboarding.py               # interactive setup wizard (rich TUI)
+├── setup.sh                    # idempotent setup + Zabbix JSON-RPC configuration
+├── start.bat                   # Windows entry point
+├── Makefile                    # day-to-day commands
+├── .env.example                # environment template (copy to .env)
+├── zabbix/alertscripts/        # telegram_alert.py
+├── grafana/provisioning/       # datasource + dashboard, loaded on first boot
+└── simulator/                  # simulated host + load script
 ```
 
-## 🛠 Comandos de Manutenção Clássicos
+## Tech stack
 
-```bash
-# Para remover o ambiente atual e realizar um build limpo
-make clean
-make build
+Zabbix 7.0 (server, web, agent 2) · PostgreSQL 15 · Grafana with the `alexanderzobnin-zabbix-app` plugin · Docker Compose · Python (`rich`, `requests`) · Bash · Make · Telegram Bot API
 
-# Para monitorar o fluxo de logs gerados pela API do Zabbix
-make logs-zbx
+## Known limits
 
-# Para simular eventos críticos de infraestrutura
-# Aciona o contêiner de simulação para forçar métricas altíssimas
-docker exec simulated_host_01 [comandos_de_estresse_aqui] 
-```
+- One Grafana dashboard ships today; more views (network topology, executive summary) are on the roadmap.
+- The simulator joins the network `auto-stack-monitor_zbx_net`, so keep the project folder named `auto-stack-monitor`.
 
-> **Autoria e Licenciamento:** MIT License. Este projeto consolida práticas de Infraestrutura como Código sob uma ótica de administração moderna de TI. Adapte as diretrizes de LLD e expanda os limites de telemetria livremente através dos painéis do Grafana Provisioning conforme a necessidade do seu data center.
+## License
+
+[MIT](LICENSE) © Samuel Miranda
+
+---
+
+## 🇧🇷 Resumo em português
+
+**Auto-Stack Monitor** sobe, com um comando (`make up` ou `start.bat`), um stack de monitoramento completo: Zabbix 7.0, PostgreSQL e Grafana já configurado com dashboard, mais alertas no Telegram. Um assistente interativo pede o bot do Telegram e o perfil (ISP, Empresa, Home Lab ou Personalizado), o `setup.sh` configura o Zabbix pela API e um host simulado gera carga para testar painéis e alertas. Licença MIT.
